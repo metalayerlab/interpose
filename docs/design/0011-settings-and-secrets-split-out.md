@@ -13,13 +13,14 @@ reason to change each:
 
 | Here | Now | Import | Repository | Release |
 |---|---|---|---|---|
-| `interpose.settings` | settings | `settings` | [andronics/settings](https://github.com/andronics/settings) | none yet; 1.0.0 waits for this record |
+| `interpose.settings` | settings | `settings` | [andronics/settings](https://github.com/andronics/settings) | v1.0.0 |
 | `interpose.secret` | secret | `secret` | [andronics/secret](https://github.com/andronics/secret) | v1.0.0 |
 
 Settings changed in most of interpose's releases, and in every breaking one, so every consumer took
 releases for modules it may not use. Without a record here, both copies can keep changing and drift
-apart ([#70](https://github.com/metalayerlab/interpose/issues/70)). settings' scope record holds its
-1.0.0 until this library has recorded its side of the split.
+apart ([#70](https://github.com/metalayerlab/interpose/issues/70)). settings' scope record held its
+1.0.0 until this library had recorded its side of the split; settings released 1.0.0 on 2026-12-04,
+before this record was approved.
 
 The new modules are not byte-for-byte copies of interpose v0.5.0. Before their first releases they
 fixed cases where a `ConfigError` or an escaping exception behaved differently, closed some places
@@ -30,7 +31,7 @@ Constraints:
 
 - **Consumers.** The public ones, [sluice](https://github.com/metalayerlab/sluice) and
   [mitm-proxy](https://github.com/metalayerlab/mitm-proxy), pin interpose v0.5.0 and import both
-  modules; others do too. None can move settings until settings has a release.
+  modules; others do too. Both new modules now have a 1.0.0 release to move to.
 - **What stays.** `interpose.pipeline` and `interpose.metrics` stay here, unchanged. Neither imports
   the two modules or PyYAML, and nor does anything in `scripts/`, `benchmarks/` or `meta/` (checked
   with `git grep` at `62f81a9`).
@@ -94,9 +95,9 @@ dependencies = [
 ]
 ```
 
-- **Name `secret` with the same URL and tag that settings pins** (settings' own dependency is
-  `secret @ git+https://github.com/andronics/secret@v1.0.0`). uv refuses to lock when the two resolve
-  to different commits. Another spelling of the same commit (a branch, or no ref) locks today and
+- **Name `secret` with the same URL and tag that settings pins** (settings v1.0.0's own dependency is
+  `secret @ git+https://github.com/andronics/secret@v1.0.0`). With settings pinned at v1.0.0, uv
+  refuses to lock when the two resolve to different commits. Another spelling of the same commit (a branch, or no ref) locks today and
   breaks when the branch moves. When settings moves its pin, the consumer moves its own in the same
   change.
 - **Never by name alone:** PyPI's `secret` and `settings` are unrelated projects.
@@ -109,9 +110,8 @@ of the same value compare unequal, and `except` interpose's `ConfigError` doesn'
 So a consumer changes every import of both modules, tests included, in one change. One that uses
 only `interpose.secret` can move it alone.
 
-**When.** secret can be pinned today (v1.0.0). settings has no release yet; its 1.0.0 follows this
-record's approval. A consumer that uses settings moves once that tag exists. Pinning settings at a
-commit before then works, but has no release notes and no tag for a tag check to follow.
+**When.** Both can be pinned today: secret v1.0.0 and settings v1.0.0, the tags above. A consumer
+moves whenever it is ready, in one change, as above.
 
 **What a consumer can notice**, all in section 4: `read_secret_dir` raises `SecretError` (row 19)
 and keeps a CR in a value that has one (rows 21, 22); `ConfigError` gains `category = "invalid"`
@@ -126,10 +126,13 @@ should be checked.
 
 **Condition**, every part checkable:
 
-1. settings has released 1.0.0: `gh release view v1.0.0 -R andronics/settings` succeeds.
+1. settings has released 1.0.0: `gh release view v1.0.0 -R andronics/settings` succeeds. This was
+   already met when the record was written (released 2026-12-04).
 2. No consumer imports them: in a fresh clone of sluice and of mitm-proxy on their default branches,
    `git grep -nE 'interpose\.(settings|secret)' -- '*.py'` prints nothing, and the same holds for
    every other consumer the maintainers track.
+
+So what still gates removal is part 2: each consumer moving its imports.
 
 **Then** one PR, `feat!: remove interpose.settings and interpose.secret (design 0011)`, removes:
 
@@ -156,7 +159,8 @@ Records 0001, 0007, 0009 and 0010 stay as history; on removal, their index rows 
 ### 4. How they compare
 
 interpose at `62f81a9` (v0.5.0; neither module has changed since) against settings at `e3c4636` and
-secret at `9a2f4b6` (v1.0.0), with PyYAML 6.0.4. Every row was run on both sides on Python 3.13.15 and
+secret at `9a2f4b6` (v1.0.0), with PyYAML 6.0.4. settings' v1.0.0 tag (`dd366f2`) has the same code and
+tests as `e3c4636`: the release changed only the version, the changelog and the lock file. Every row was run on both sides on Python 3.13.15 and
 3.14.7, with the same result on both unless the row says. Starting points were settings' records 0001
 (with its change log) and 0002 and secret's 0001 and 0002; the code and tests were then diffed for
 differences no record names. Row 26 is in no record: secret fixed it in a PR after its 0002.
@@ -202,8 +206,8 @@ differences no record names. Row 26 is in no record: secret fixed it in a PR aft
 ## Alternatives considered
 
 - **Keep developing both copies.** Twice the work, and the drift this record exists to stop.
-- **Remove the modules now.** Breaks sluice, mitm-proxy and every other consumer before settings has a
-  release to move to.
+- **Remove the modules now.** Breaks sluice, mitm-proxy and every other consumer before they have
+  moved their imports, though both new modules have a release to move to.
 - **Make the old modules re-export the new ones.** Consumers would keep their imports and get one
   `Secret` class. But interpose would take two git-URL dependencies, so every consumer's pins would
   have to match interpose's; and a release that looks like a patch would change values and errors
@@ -216,9 +220,8 @@ differences no record names. Row 26 is in no record: secret fixed it in a PR aft
 
 ## Consequences
 
-- **Consumers** move by section 2, once settings 1.0.0 exists. Until then they keep interpose v0.5.x
+- **Consumers** move by section 2; both releases exist. Until they move they keep interpose v0.5.x
   and get any admitted fix as a patch.
-- **settings** can release 1.0.0 once this record is approved.
 - **This repository** keeps releasing the pipeline and metrics as before. A PR touching the frozen
   files must name its admitted case.
 - **Amends 0001's scope:** settings and secrets are no longer interpose's to develop, and go when
