@@ -1,6 +1,12 @@
 # Template-owned: template-python. The stack slot base-ci.yml's required `ci` job calls:
 # the jobs that need the project installed. Cheap checks (the wiki standard, version and
 # lock file) run in base-ci's `checks` job through scripts/checks.d/20-python.sh.
+# Runner: the Test, Breaking API, Integration and Markdown lint jobs run on the runner label in the
+# repository variable CI_RUNNER only when the repository is private (template-base decision 0009);
+# a public repository, or CI_RUNNER unset, runs them on ubuntu-latest. On a self-hosted runner they
+# install nothing outside $RUNNER_TEMP, the workspace and the runner's tool cache.
+# Each job stops after CI_TIMEOUT_MINUTES (a repository variable, whole minutes; 15 when unset):
+# raise it for a slow project rather than editing this file (template-base decision 0009).
 name: Stack
 
 on:
@@ -12,7 +18,8 @@ permissions:
 jobs:
   test:
     name: Test (Python ${{ matrix.python-version }})
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event.repository.private && vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: ${{ fromJSON(vars.CI_TIMEOUT_MINUTES || '15') }}
     strategy:
       fail-fast: false
       matrix:
@@ -20,19 +27,25 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+<<<<<<< before updating
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+=======
+      # uv's cache and the Pythons it installs under $RUNNER_TEMP, as on a GitHub-hosted runner
+      # (setup-uv's default on a self-hosted one is $HOME, which outlives the job).
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        env:
+          UV_PYTHON_INSTALL_DIR: ${{ runner.temp }}/uv-python-dir
+>>>>>>> after updating
         with:
+          cache-local-path: ${{ runner.temp }}/setup-uv-cache
           python-version: ${{ matrix.python-version }}
           enable-cache: true
 
       # The `build:` packages in contrib/system-packages.txt (project-owned), for
-      # dependencies that build from source. None listed: nothing is installed.
+      # dependencies that build from source. None listed: nothing is installed. On a
+      # self-hosted runner they must already be installed (the script says why).
       - name: System packages
-        run: |
-          if grep -q '^build:.*[^[:space:]]' contrib/system-packages.txt; then
-            sudo apt-get update
-            sed -n 's/^build://p' contrib/system-packages.txt | xargs sudo apt-get install -y --no-install-recommends
-          fi
+        run: bash scripts/system-packages.sh build
 
       - name: Install (from the lock file)
         run: uv sync --locked
@@ -59,9 +72,11 @@ jobs:
 
   markdown:
     name: Markdown lint
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event.repository.private && vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: ${{ fromJSON(vars.CI_TIMEOUT_MINUTES || '15') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      # The image, globs and config live in the script, so a local run matches this one.
+      # The pinned version, globs and config live in the script (markdownlint-cli2 on PATH or in the
+      # runner's tools folder, else the pinned Docker image), so a local run matches this one.
       - name: markdownlint
         run: scripts/check-markdown.sh
