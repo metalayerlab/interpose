@@ -17,11 +17,11 @@ Changelog = "https://github.com/metalayerlab/interpose/blob/main/CHANGELOG.md"
 
 [dependency-groups]
 dev = [
-    "mypy>=1.15",
+    "mypy>=2.5.0",
     "pytest>=8.3",
     "pytest-cov>=6.0",
-    "ruff>=0.11",
-    "types-pyyaml>=6.0",
+    "ruff>=0.17.8",
+    "types-pyyaml>=6.0.12.20261217",
 ]
 
 [build-system]
